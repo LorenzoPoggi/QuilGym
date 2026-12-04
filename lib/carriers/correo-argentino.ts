@@ -67,7 +67,14 @@ export function createCorreoArgentinoCarrier(config: CorreoArgentinoConfig, opti
       const response = await doFetch(`${base}${path}`, { method: init.method, headers: { accept: "application/json", ...(init.body !== undefined ? { "content-type": "application/json" } : {}), ...init.headers },
         body: init.body === undefined ? undefined : JSON.stringify(init.body), signal: controller.signal });
       if (response.status === 401 || response.status === 403) throw new CarrierError("Correo Argentino rechazó las credenciales configuradas.", "auth");
-      if (!response.ok) throw new CarrierError(`Correo Argentino respondió con un error en ${path.split("?")[0]} (${response.status}).`, "http");
+      if (!response.ok) {
+        const body = record(await response.json().catch(() => ({})));
+        const providerCode = text(body.code, 20);
+        const providerMessage = text(body.message, 160)
+          .replaceAll(config.user, "[usuario]")
+          .replaceAll(config.password, "[clave]");
+        throw new CarrierError(`Correo Argentino respondió con un error en ${path.split("?")[0]} (${response.status})${providerCode ? `, código ${providerCode}` : ""}${providerMessage ? `: ${providerMessage}` : ""}.`, "http");
+      }
       return await response.json().catch(() => ({}));
     } catch (error) {
       if (error instanceof CarrierError) throw error;
