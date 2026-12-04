@@ -14,7 +14,7 @@ import { evaluateLocalDelivery, withinLocalRadius, type LocalEligibility } from 
 import { LOCAL_DELIVERY_ESTIMATE, LOCAL_DELIVERY_LABEL, LOCAL_DELIVERY_NOTE, LOCAL_DELIVERY_OPTION_ID } from "./delivery-labels";
 import { normalizePostalCode, POSTAL_CODE_PATTERN, quoteDelivery } from "./checkout-validation";
 import type { GeocodeResult } from "./geo";
-import type { Carrier } from "./carriers/types";
+import { CarrierError, type Carrier } from "./carriers/types";
 import type { Parcel } from "./shipping-defaults";
 import { STORE_COORDINATES, type Coordinates } from "./store-location";
 import type { CheckoutConfig, CheckoutInput, CheckoutQuote, CheckoutQuoteRequest, DeliveryMethod } from "./checkout-types";
@@ -114,7 +114,11 @@ export async function buildDeliveryOptions(config: CheckoutConfig, request: Chec
         carrierQuoted = true;
       }
     } catch (error) {
-      console.warn("[Envíos] El transportista no cotizó", { carrier: deps.carrier.code, reason: error instanceof Error ? error.name : "error" });
+      console.warn("[Envíos] El transportista no cotizó", {
+        carrier: deps.carrier.code,
+        reason: error instanceof CarrierError ? error.reason : error instanceof Error ? error.name : "unknown",
+        detail: error instanceof CarrierError ? error.message : undefined,
+      });
       return { ok: false, error: "No pudimos cotizar el envío con Correo Argentino. Revisá el código postal o intentá nuevamente más tarde.", notice };
     }
     if (!carrierQuoted) return { ok: false, error: "Correo Argentino no ofrece una tarifa para esa dirección y ese paquete. Revisá los datos o consultanos por WhatsApp.", notice };
