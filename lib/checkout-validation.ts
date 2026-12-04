@@ -69,7 +69,7 @@ export function quoteDelivery(config: CheckoutConfig, delivery: DeliveryMethod, 
   }
   if (delivery === "local") {
     if (!config.localDelivery) throw new Error("La entrega en Quilmes todavía no está disponible.");
-    return { shippingArs: 0, label: LOCAL_DELIVERY_LABEL, estimate: LOCAL_DELIVERY_ESTIMATE };
+    return { shippingArs: config.localDelivery.minFeeArs ?? 0, label: LOCAL_DELIVERY_LABEL, estimate: LOCAL_DELIVERY_ESTIMATE };
   }
   const code = normalizePostalCode(postalCode);
   if (!POSTAL_CODE_PATTERN.test(code)) throw new Error("Ingresá un código postal válido.");

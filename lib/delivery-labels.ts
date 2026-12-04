@@ -1,8 +1,8 @@
 /** Textos y formato de la entrega propia. Puro y liviano: lo importa también el formulario del checkout. */
 export const LOCAL_DELIVERY_OPTION_ID = "local";
-export const LOCAL_DELIVERY_LABEL = "Entrega en Quilmes (costo a convenir)";
+export const LOCAL_DELIVERY_LABEL = "Entrega propia de QuilGym";
 export const LOCAL_DELIVERY_ESTIMATE = "Coordinamos el día y el horario con vos";
-export const LOCAL_DELIVERY_NOTE = "El costo de la entrega se arregla con QuilGym al llevar tu pedido";
+export const LOCAL_DELIVERY_NOTE = "Tarifa fija de entrega propia dentro de la zona de QuilGym";
 /** Distancia máxima entre la ubicación del navegador y un candidato para usarla como desempate. */
 export const HINT_MATCH_RADIUS_M = 1_500;
 

@@ -3,8 +3,9 @@ import { clearCorreoArgentinoTokens, CORREO_AR_BASE_URLS, createCorreoArgentinoC
 import { CarrierError } from "./types";
 import { getCarrier } from ".";
 
-// Todo con fetch simulado: los endpoints de MiCorreo no están confirmados (ver TODO(correo) en el adaptador).
-const config = { user: "usuario-test", password: "clave-test", customerId: "0001234567", originPostalCode: "B1878ABC", env: "test" as const };
+// Fetch simulado: valida la forma del contrato del instructivo; la interoperabilidad real se confirma en Preview.
+const config = { user: "usuario-test", password: "clave-test", customerId: "0001234567", originPostalCode: "B1878ABC", env: "test" as const,
+  sender: { name: "QuilGym", phone: "1144444444", email: "local@example.com", street: "San Martín", streetNumber: "492", city: "Quilmes", province: "Buenos Aires", postalCode: "B1878ABC" } };
 const parcel = { weightGrams: 1_250, lengthCm: 25, widthCm: 15, heightCm: 15.2 };
 const reply = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
@@ -88,8 +89,8 @@ describe("Correo Argentino (MiCorreo)", () => {
       address: { street: "Rivadavia", streetNumber: "500", apartment: "3 B", postalCode: "B1878ABC", city: "Quilmes", province: "Buenos Aires" },
       parcel, declaredValueArs: 25_000,
     });
-    // Sin número de seguimiento en la respuesta, la referencia es nuestro código de pedido.
-    expect(created).toEqual({ carrierShipmentId: "QG-00000000", trackingCode: null, trackingUrl: null });
+    // La respuesta documentada solo confirma createdAt: no se inventa una referencia/tracking.
+    expect(created).toEqual({ carrierShipmentId: null, trackingCode: null, trackingUrl: null });
     const body = JSON.parse(fetch.mock.calls.find(([url]) => url.endsWith("/shipping/import"))![1].body!);
     expect(body).toMatchObject({ customerId: "0001234567", extOrderId: "00000000-0000-4000-8000-000000000001", orderNumber: "QG-00000000",
       shipping: { deliveryType: "D", productType: "CP", weight: 1250, declaredValue: 25000, address: { streetName: "Rivadavia", streetNumber: "500", floor: "3", apartment: "B", provinceCode: "B", postalCode: "1878" } } });

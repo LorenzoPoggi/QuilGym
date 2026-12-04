@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, Boxes, ExternalLink, LogOut, Menu, ReceiptText, Settings, Store, TicketPercent, X } from "lucide-react";
+import { BarChart3, Boxes, ExternalLink, LogOut, Menu, ReceiptText, Settings, Store, TicketPercent, Truck, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { AdminNav } from "./admin-orders-nav";
 
@@ -43,6 +43,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
       <AdminNav/>
       <div className={`admin-sidebar-bottom${open ? " is-open" : ""}`} id="admin-account-menu">
+        <Link href="/admin/configuracion/envios" onClick={() => setOpen(false)}><Truck size={17} aria-hidden="true"/> Configurar entregas</Link>
         <Link href="/" onClick={() => setOpen(false)}><ExternalLink size={17} aria-hidden="true"/> Ver tienda</Link>
         <Link href="/cuenta/configuracion" onClick={() => setOpen(false)}><Settings size={17} aria-hidden="true"/> Configuración</Link>
         <button type="button" onClick={() => void signOut()} disabled={signingOut}><LogOut size={17} aria-hidden="true"/> {signingOut ? "Saliendo…" : "Salir"}</button>

@@ -2,6 +2,7 @@ import "server-only";
 import type { CheckoutConfig } from "./checkout-types";
 import { parseCheckoutEnv, readBankDetails, readCardThreeDsMode, readOrderAccessSecret, readPaymentNotificationUrl, readPendingOrderTtlHours, readSiteUrl } from "./checkout-env";
 import { orderAccessToken } from "./order-access";
+import { readStoreDeliverySettings } from "./store-delivery-settings";
 
 export function siteUrl() {
   return readSiteUrl(process.env);
@@ -46,4 +47,16 @@ export function pendingOrderTtlHours() {
 /** Cada medio se habilita solo con su configuración completa; ver `npm run checkout:check`. */
 export function getCheckoutConfig(): CheckoutConfig {
   return parseCheckoutEnv(process.env).config;
+}
+
+/** Configuración segura para cotizar y validar entregas usando el radio y la tarifa del panel. */
+export async function getDeliveryCheckoutConfig(): Promise<CheckoutConfig> {
+  const config = getCheckoutConfig();
+  const settings = await readStoreDeliverySettings();
+  return {
+    ...config,
+    localDelivery: config.localDelivery
+      ? { ...config.localDelivery, radiusKm: settings.localRadiusKm, minFeeArs: settings.localFeeArs }
+      : null,
+  };
 }

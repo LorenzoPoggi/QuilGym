@@ -7,7 +7,7 @@ import { withOrderTransaction, type OrderTransaction } from "./db/transaction";
 import { readCartId } from "./cart";
 import { evaluateCoupon } from "./pricing";
 import { MAX_QUANTITY_PER_LINE } from "./cart-types";
-import { bankDetails, getCheckoutConfig, orderAccessSecret } from "./checkout-config";
+import { bankDetails, getDeliveryCheckoutConfig, orderAccessSecret } from "./checkout-config";
 import { verifyOrderAccess } from "./order-access";
 import { checkoutFingerprint, readQuote } from "./checkout-security";
 import { UUID_PATTERN } from "./checkout-validation";
@@ -82,7 +82,7 @@ async function snapshotItemCosts(tx: OrderTransaction, items: { id: number; vari
 }
 
 export async function createOrder(input: CheckoutInput, cartId: string, userId?: string) {
-  const config = getCheckoutConfig();
+  const config = await getDeliveryCheckoutConfig();
   return withOrderTransaction(async (tx) => {
     const [cart] = await tx.select().from(carts).where(eq(carts.id, cartId)).for("update");
     if (!cart) throw new CheckoutError("El carrito ya no está disponible.");

@@ -416,6 +416,19 @@ export const variantShipping = pgTable("variant_shipping", {
   ...timestamps,
 }, (t) => [check("variant_shipping_values_check", sql`(${t.weightGrams} is null or ${t.weightGrams} > 0) and (${t.lengthCm} is null or ${t.lengthCm} > 0) and (${t.widthCm} is null or ${t.widthCm} > 0) and (${t.heightCm} is null or ${t.heightCm} > 0)`)]);
 
+/** Radio y tarifa fija de la entrega propia, editables desde el panel (migración 0013). */
+export const storeDeliverySettings = pgTable("store_delivery_settings", {
+  id: integer("id").primaryKey().default(1),
+  localRadiusKm: doublePrecision("local_radius_km").notNull().default(5),
+  localFeeArs: integer("local_fee_ars").notNull().default(0),
+  updatedBy: text("updated_by"),
+  ...timestamps,
+}, (t) => [
+  check("store_delivery_settings_singleton_check", sql`${t.id} = 1`),
+  check("store_delivery_settings_radius_check", sql`${t.localRadiusKm} > 0 and ${t.localRadiusKm} <= 30`),
+  check("store_delivery_settings_fee_check", sql`${t.localFeeArs} >= 0`),
+]);
+
 /**
  * Analítica propia y anónima (migración 0011): una fila por evento. `visitor_id` y `session_id` son UUID aleatorios
  * de cookies propias; no se guarda IP, email ni ningún dato personal. Se purgan los eventos de más de 400 días.

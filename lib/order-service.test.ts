@@ -242,7 +242,7 @@ describe("entrega propia (migración 0010) en PostgreSQL aislado", () => {
     const [order] = await database.select().from(schema.orders).where(eq(schema.orders.id, id));
     expect(order).toMatchObject({ delivery: "local", shippingArs: 0, totalArs: 2000, address: { street: "Rivadavia", number: "500", apartment: "2 A", postalCode: "B1878ABC", city: "Quilmes", province: "Buenos Aires" } });
     const [shipment] = await database.select().from(schema.shipments);
-    expect(shipment.label).toBe("Entrega en Quilmes (costo a convenir)");
+    expect(shipment.label).toBe("Entrega propia de QuilGym");
     const [delivery] = await database.select().from(schema.orderDelivery);
     expect(delivery).toMatchObject({ orderId: id, optionId: "local", lat: point.lat, lng: point.lng });
     expect(delivery.distanceM).toBeGreaterThan(500);

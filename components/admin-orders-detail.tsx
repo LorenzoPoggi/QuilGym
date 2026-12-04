@@ -31,7 +31,7 @@ export function AdminOrderDetailView({ detail }: { detail: AdminOrderDetail }) {
   const addressText = address ? `${address.street} ${address.number}, ${address.city}, ${address.province}, Argentina` : null;
   const mapsUrl = point ? googleMapsSearchUrl(point) : addressText ? googleMapsSearchUrl(addressText) : null;
   const deliveryTitle = order.delivery === "pickup" ? "Retiro en el local" : local ? "Entrega propia en Quilmes" : "Envío a domicilio";
-  const canCreateCarrierShipment = order.delivery === "shipping" && order.status === "approved" && delivery.available && !!delivery.carrier && !delivery.tracking?.carrierShipmentId;
+  const canCreateCarrierShipment = order.delivery === "shipping" && order.status === "approved" && delivery.available && !!delivery.carrier && delivery.tracking?.carrier !== delivery.carrier.code;
   const shipmentStatus = shipment?.status ?? "pending";
   const canStartDelivery = local && delivery.available && allowedShipmentStatuses(order).includes("out_for_delivery") && shipmentStatus !== "out_for_delivery" && shipmentStatus !== "delivered";
   const onRoute = local && shipmentStatus === "out_for_delivery";
@@ -45,7 +45,7 @@ export function AdminOrderDetailView({ detail }: { detail: AdminOrderDetail }) {
     <div className="admin-editor-grid admin-order-grid">
       <div className="admin-editor-main">
         <section className="admin-card"><h2>Productos</h2><div className="admin-table-wrap admin-order-items"><table className="admin-table"><thead><tr><th>Producto</th><th>SKU</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><Link href={`/productos/${item.slug}`} target="_blank" rel="noreferrer">{item.name}<ExternalLink size={13} aria-label="(abre la ficha en otra pestaña)"/></Link>{item.variantLabel && <small>{item.variantLabel}</small>}{!item.stockReserved && <small>Sin reserva de stock</small>}</td><td>{item.sku}</td><td>{item.quantity}</td><td>{formatArs(item.unitPriceArs)}</td><td>{formatArs(item.unitPriceArs * item.quantity)}</td></tr>)}</tbody></table></div>
-          <dl className="admin-order-totals"><Row label="Subtotal">{formatArs(order.subtotalArs)}</Row>{order.discountArs > 0 && <Row label={`Descuento${order.couponCode ? ` (${order.couponCode})` : ""}`}>−{formatArs(order.discountArs)}</Row>}<Row label={order.delivery === "pickup" ? "Retiro" : local ? "Entrega propia" : "Envío"}>{local ? "A convenir al entregar" : order.shippingArs ? formatArs(order.shippingArs) : "Sin cargo"}</Row><Row label="Total">{formatArs(order.totalArs)}</Row></dl>
+          <dl className="admin-order-totals"><Row label="Subtotal">{formatArs(order.subtotalArs)}</Row>{order.discountArs > 0 && <Row label={`Descuento${order.couponCode ? ` (${order.couponCode})` : ""}`}>−{formatArs(order.discountArs)}</Row>}<Row label={order.delivery === "pickup" ? "Retiro" : local ? "Entrega propia" : "Envío"}>{order.shippingArs ? formatArs(order.shippingArs) : "Sin cargo"}</Row><Row label="Total">{formatArs(order.totalArs)}</Row></dl>
         </section>
         <div className="admin-order-pair">
           <section className="admin-card"><h2>Cliente</h2><dl className="admin-order-dl"><Row label="Nombre">{order.name}</Row><Row label="Email"><a href={`mailto:${order.email}`}>{order.email}</a></Row><Row label="Teléfono"><a href={`tel:${order.phone}`}>{order.phone}</a></Row><Row label="Cuenta">{order.userId ? "Pedido hecho con cuenta" : "Invitado"}</Row>{order.notes && <Row label="Notas">{order.notes}</Row>}</dl></section>
@@ -53,10 +53,11 @@ export function AdminOrderDetailView({ detail }: { detail: AdminOrderDetail }) {
             {order.delivery === "pickup" ? <><Row label="Local">{order.pickupDetails?.address ?? "—"}</Row><Row label="Horario">{order.pickupDetails?.hours ?? "—"}</Row></>
               : address ? <><Row label="Dirección">{address.street} {address.number}{address.apartment ? `, ${address.apartment}` : ""}</Row><Row label="Localidad">{address.city}, {address.province} ({address.postalCode})</Row></> : <Row label="Dirección">—</Row>}
             {local && delivery.option?.distanceM != null && <Row label="Distancia al local">A {formatDistance(delivery.option.distanceM)} (en línea recta)</Row>}
-            {local && <Row label="Costo de la entrega">A convenir con el cliente al entregar</Row>}
+            {local && <Row label="Costo de la entrega">{order.shippingArs ? formatArs(order.shippingArs) : "Sin cargo"} · incluido en el total</Row>}
+            {order.delivery === "shipping" && <Row label="Tarifa de Correo Argentino">{formatArs(order.shippingArs)} · cobrada al cliente</Row>}
             {order.delivery !== "pickup" && mapsUrl && <Row label="Mapa"><a className="admin-order-map-link" href={mapsUrl} target="_blank" rel="noreferrer"><MapPin size={14} aria-hidden="true"/> Ver la dirección en Google Maps<span className="sr-only"> (se abre en otra pestaña)</span></a></Row>}
             {shipment && <><Row label={local ? "Modalidad" : "Tarifa"}>{shipment.label}</Row><Row label="Estimación">{shipment.estimate}</Row><Row label="Estado">{shipmentLabel(shipment.status)}</Row>{shipment.trackingCode && <Row label="Seguimiento">{shipment.trackingCode}</Row>}</>}
-            {delivery.tracking && delivery.tracking.carrier !== "own" && <><Row label="Transportista">{carrierName(delivery.tracking.carrier)}</Row>{delivery.tracking.carrierShipmentId && <Row label="Referencia del envío">{delivery.tracking.carrierShipmentId}</Row>}{carrierTrackingUrl && <Row label="Seguimiento web"><a href={carrierTrackingUrl} target="_blank" rel="noopener noreferrer">Abrir</a></Row>}</>}
+            {delivery.tracking && delivery.tracking.carrier !== "own" && <><Row label="Transportista">{carrierName(delivery.tracking.carrier)}</Row>{delivery.tracking.carrierShipmentId ? <Row label="Referencia del envío">{delivery.tracking.carrierShipmentId}</Row> : <Row label="Correo Argentino">Preimposición registrada; falta la confirmación del despacho y el código de seguimiento.</Row>}{carrierTrackingUrl && <Row label="Seguimiento web"><a href={carrierTrackingUrl} target="_blank" rel="noopener noreferrer">Abrir</a></Row>}</>}
           </dl></section>
         </div>
         <AdminOrderInvoice orderId={order.id} orderStatus={order.status} billing={billing}/>

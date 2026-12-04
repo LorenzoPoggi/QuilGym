@@ -10,7 +10,7 @@ const config: CheckoutConfig = {
   demo: false, pickup: { address: "San Martín 492", hours: "Lunes a viernes de 7 a 17" },
   shippingRates: [{ id: "pais", label: "Envío nacional", postalCodes: ["*"], priceArs: 4500, estimate: "3 a 5 días hábiles" }],
   payments: { mercadopago: true, transfer: false, cash: true },
-  localDelivery: { radiusKm: 5, cash: false }, store: STORE_COORDINATES, carrier: null,
+  localDelivery: { radiusKm: 5, cash: false, minFeeArs: 2500 }, store: STORE_COORDINATES, carrier: null,
 };
 const address = { street: "Rivadavia", streetNumber: "500", postalCode: "B1878ABC", city: "Quilmes", province: "Buenos Aires" };
 const request: CheckoutQuoteRequest = { delivery: "address", address, hint: null };
@@ -33,17 +33,17 @@ function deps(overrides: Partial<DeliveryQuoteDeps> = {}): DeliveryQuoteDeps {
 const signed = (token: string) => JSON.parse(token) as SignedDeliveryQuote;
 
 describe("opciones de entrega para una dirección", () => {
-  it("ofrece la entrega propia ($0, costo a convenir) y la tarifa fija, cada una con su firma", async () => {
+  it("dentro del radio ofrece solo la entrega propia con la tarifa configurada", async () => {
     const result = await buildDeliveryOptions(config, request, cart, deps());
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    const [local, rate] = result.options;
-    expect(local).toMatchObject({ delivery: "local", optionId: "local", label: LOCAL_DELIVERY_LABEL, shippingArs: 0, totalArs: 20_000, note: LOCAL_DELIVERY_NOTE });
+    const [local] = result.options;
+    expect(local).toMatchObject({ delivery: "local", optionId: "local", label: LOCAL_DELIVERY_LABEL, shippingArs: 2500, totalArs: 22_500, note: LOCAL_DELIVERY_NOTE });
     expect(local.distanceMeters).toBeGreaterThan(500);
     expect(local.distanceMeters).toBeLessThan(5_000);
-    expect(signed(local.token)).toMatchObject({ delivery: "local", optionId: "local", shippingArs: 0, totalArs: 20_000, postalCode: "B1878ABC",
+    expect(signed(local.token)).toMatchObject({ delivery: "local", optionId: "local", shippingArs: 2500, totalArs: 22_500, postalCode: "B1878ABC",
       address: addressFingerprint(address), point: { lat: near.lat, lng: near.lng }, fingerprint: "huella-del-carrito", expires: 1_000_000 + 15 * 60_000 });
-    expect(rate).toMatchObject({ delivery: "shipping", optionId: "rate:pais", shippingArs: 4500, totalArs: 24_500 });
+    expect(result.options).toHaveLength(1);
   });
 
   it("no ofrece la entrega propia lejos del local, sin migración, apagada o si Georef falla", async () => {
@@ -65,16 +65,17 @@ describe("opciones de entrega para una dirección", () => {
     expect(hinted.ok && hinted.options[0].delivery).toBe("local");
   });
 
-  it("usa la tarifa del transportista y cae a la fija si falla", async () => {
+  it("fuera del radio usa la tarifa del transportista y falla cerrado si no cotiza", async () => {
     const carrier: Carrier = { code: "correo_argentino", label: "Correo Argentino", createShipment: vi.fn(), tracking: vi.fn(),
       quote: vi.fn(async () => [{ serviceId: "D:CP", label: "Correo Argentino a domicilio", priceArs: 6100, estimate: "2 a 4 días hábiles" }]) };
-    const withCarrier = await buildDeliveryOptions({ ...config, carrier: { code: "correo_argentino", label: "Correo Argentino" } }, request, cart, deps({ carrier }));
-    expect(withCarrier.ok && withCarrier.options.map((option) => [option.optionId, option.shippingArs])).toEqual([["local", 0], ["carrier:D:CP", 6100]]);
-    expect(withCarrier.ok && signed(withCarrier.options[1].token)).toMatchObject({ carrier: "correo_argentino", serviceId: "D:CP" });
+    const farGeo = vi.fn(async () => ({ status: "ok" as const, candidates: [far] }));
+    const withCarrier = await buildDeliveryOptions({ ...config, carrier: { code: "correo_argentino", label: "Correo Argentino" } }, request, cart, deps({ carrier, geocode: farGeo }));
+    expect(withCarrier.ok && withCarrier.options.map((option) => [option.optionId, option.shippingArs])).toEqual([["carrier:D:CP", 6100]]);
+    expect(withCarrier.ok && signed(withCarrier.options[0].token)).toMatchObject({ carrier: "correo_argentino", serviceId: "D:CP" });
     const broken: Carrier = { ...carrier, quote: vi.fn(async () => { throw new Error("caído"); }) };
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const fallback = await buildDeliveryOptions(config, request, cart, deps({ carrier: broken }));
-    expect(fallback.ok && fallback.options.map((option) => option.optionId)).toEqual(["local", "rate:pais"]);
+    const failed = await buildDeliveryOptions({ ...config, carrier: { code: "correo_argentino", label: "Correo Argentino" } }, request, cart, deps({ carrier: broken, geocode: farGeo }));
+    expect(failed).toMatchObject({ ok: false, error: expect.stringContaining("No pudimos cotizar") });
     warn.mockRestore();
   });
 
@@ -105,17 +106,17 @@ describe("revalidación al crear el pedido", () => {
     delivery: "local", payment: "mercadopago", paymentChoice: "mercadopago", street: address.street, streetNumber: address.streetNumber, apartment: "", postalCode: address.postalCode,
     city: address.city, province: address.province, notes: "", accepted: true, ...overrides });
   const localQuote = (overrides: Record<string, unknown> = {}) => ({ expires: Date.now() + 60_000, demo: false, delivery: "local", postalCode: address.postalCode, optionId: "local",
-    address: addressFingerprint(address), shippingArs: 0, totalArs: 20_000, point: { lat: near.lat, lng: near.lng }, ...overrides });
+    address: addressFingerprint(address), shippingArs: 2500, totalArs: 22_500, point: { lat: near.lat, lng: near.lng }, ...overrides });
 
   it("acepta la entrega propia firmada y recalcula la distancia con el local vigente", () => {
     const verified = verifyDeliveryQuote(config, input(), localQuote(), { localAvailable: true });
-    expect(verified).toMatchObject({ optionId: "local", shippingArs: 0, label: LOCAL_DELIVERY_LABEL, point: { lat: near.lat, lng: near.lng } });
+    expect(verified).toMatchObject({ optionId: "local", shippingArs: 2500, label: LOCAL_DELIVERY_LABEL, point: { lat: near.lat, lng: near.lng } });
     expect(verified.distanceM).toBeGreaterThan(500);
   });
 
   it("rechaza si cambió la dirección, el radio o falta la migración", () => {
     expect(() => verifyDeliveryQuote(config, input({ streetNumber: "900" }), localQuote(), { localAvailable: true })).toThrow("dirección");
-    expect(() => verifyDeliveryQuote({ ...config, localDelivery: { radiusKm: 0.5, cash: false } }, input(), localQuote(), { localAvailable: true })).toThrow("fuera de la zona");
+    expect(() => verifyDeliveryQuote({ ...config, localDelivery: { radiusKm: 0.5, cash: false, minFeeArs: 2500 } }, input(), localQuote(), { localAvailable: true })).toThrow("dirección o la tarifa");
     expect(() => verifyDeliveryQuote(config, input(), localQuote({ point: { lat: far.lat, lng: far.lng } }), { localAvailable: true })).toThrow("fuera de la zona");
     expect(() => verifyDeliveryQuote(config, input(), localQuote(), { localAvailable: false })).toThrow("no está disponible");
     expect(() => verifyDeliveryQuote(config, input(), localQuote({ shippingArs: 100 }), { localAvailable: true })).toThrow();

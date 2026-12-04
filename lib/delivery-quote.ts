@@ -89,7 +89,7 @@ export async function buildDeliveryOptions(config: CheckoutConfig, request: Chec
   const options: CheckoutQuote[] = [];
   let notice: string | undefined;
 
-  // 1) Entrega propia: el servidor geocodifica y decide; la ubicación del navegador solo desempata candidatos.
+  // Entrega propia dentro del radio: se elige automáticamente y usa la tarifa mínima configurada por el negocio.
   if (config.localDelivery && await deps.deliveryTablesReady().catch(() => false)) {
     const geocoded = await deps.geocode(address).catch((): GeocodeResult => ({ status: "error" }));
     const store = config.store ?? STORE_COORDINATES;
@@ -98,11 +98,12 @@ export async function buildDeliveryOptions(config: CheckoutConfig, request: Chec
       : { eligible: false, reason: geocoded.status === "not_found" ? "not_found" : "unavailable" };
     if (verdict.eligible) {
       options.push(option({ delivery: "local", postalCode: address.postalCode, optionId: LOCAL_DELIVERY_OPTION_ID, label: LOCAL_DELIVERY_LABEL, estimate: LOCAL_DELIVERY_ESTIMATE,
-        shippingArs: 0, address: fingerprint, point: verdict.point, distanceM: verdict.distanceMeters }, { distanceMeters: verdict.distanceMeters, note: LOCAL_DELIVERY_NOTE }));
+        shippingArs: config.localDelivery.minFeeArs ?? 0, address: fingerprint, point: verdict.point, distanceM: verdict.distanceMeters }, { distanceMeters: verdict.distanceMeters, note: LOCAL_DELIVERY_NOTE }));
+      return { ok: true, options };
     } else if (verdict.reason !== "out_of_range") notice = localNotices[verdict.reason];
   }
 
-  // 2) Transportista con API; si falla o no devuelve tarifas, 3) tarifa fija.
+  // Fuera del radio (o si no se pudo confirmar la zona propia), el checkout ofrece la tarifa del transportista.
   let carrierQuoted = false;
   if (deps.carrier) {
     try {
@@ -113,10 +114,15 @@ export async function buildDeliveryOptions(config: CheckoutConfig, request: Chec
         carrierQuoted = true;
       }
     } catch (error) {
-      console.warn("[Envíos] El transportista no cotizó; se usa la tarifa fija", { carrier: deps.carrier.code, reason: error instanceof Error ? error.name : "error" });
+      console.warn("[Envíos] El transportista no cotizó", { carrier: deps.carrier.code, reason: error instanceof Error ? error.name : "error" });
+      return { ok: false, error: "No pudimos cotizar el envío con Correo Argentino. Revisá el código postal o intentá nuevamente más tarde.", notice };
     }
+    if (!carrierQuoted) return { ok: false, error: "Correo Argentino no ofrece una tarifa para esa dirección y ese paquete. Revisá los datos o consultanos por WhatsApp.", notice };
+    return { ok: true, options, ...(notice ? { notice } : {}) };
   }
-  if (!carrierQuoted && config.shippingRates.length) {
+  if (config.carrierRequired) return { ok: false, error: "Correo Argentino no está disponible. Revisá la configuración del transportista." };
+  // Configuración anterior sin API: conservar las tarifas fijas solo cuando no se configuró un transportista.
+  if (config.shippingRates.length) {
     try {
       const rate = quoteDelivery(config, "shipping", address.postalCode);
       options.push(option({ delivery: "shipping", postalCode: address.postalCode, optionId: `rate:${rate.rateId}`, label: rate.label, estimate: rate.estimate, shippingArs: rate.shippingArs, address: fingerprint }));
@@ -149,9 +155,9 @@ export function verifyDeliveryQuote(config: CheckoutConfig, input: CheckoutInput
   if (input.delivery === "local") {
     if (!config.localDelivery || !options.localAvailable) throw new Error("La entrega en Quilmes no está disponible en este momento. Elegí otra forma de entrega.");
     const distance = withinLocalRadius(quote.point, config.store ?? STORE_COORDINATES, config.localDelivery.radiusKm);
-    if (optionId !== LOCAL_DELIVERY_OPTION_ID || distance === null || quote.shippingArs !== 0) throw new Error("La dirección quedó fuera de la zona de entrega propia. Volvé a calcular la entrega.");
+    if (optionId !== LOCAL_DELIVERY_OPTION_ID || distance === null || quote.shippingArs !== (config.localDelivery.minFeeArs ?? 0)) throw new Error("La dirección o la tarifa de entrega propia cambió. Volvé a calcular la entrega.");
     const point = quote.point as Coordinates;
-    return { shippingArs: 0, label: LOCAL_DELIVERY_LABEL, estimate: LOCAL_DELIVERY_ESTIMATE, optionId, point: { lat: point.lat, lng: point.lng }, distanceM: distance, carrier: null, serviceId: null };
+    return { shippingArs: config.localDelivery.minFeeArs ?? 0, label: LOCAL_DELIVERY_LABEL, estimate: LOCAL_DELIVERY_ESTIMATE, optionId, point: { lat: point.lat, lng: point.lng }, distanceM: distance, carrier: null, serviceId: null };
   }
   if (optionId?.startsWith("carrier:")) {
     if (!config.carrier || quote.carrier !== config.carrier.code || !Number.isSafeInteger(quote.shippingArs) || (quote.shippingArs as number) < 0

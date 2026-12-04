@@ -140,6 +140,9 @@ export async function createCarrierShipment(id: string): Promise<AdminOrderActio
   if (typeof id !== "string" || !UUID.test(id)) return { ok: false, error: "Pedido inválido." };
   const carrier = getCarrier();
   if (!carrier) return { ok: false, error: "No hay un transportista configurado (SHIPPING_CARRIER y sus credenciales)." };
+  if (carrier.code === "correo_argentino" && (process.env.VERCEL_ENV === "preview" || process.env.CORREO_AR_ENV !== "prod") && process.env.CORREO_AR_ALLOW_SHIPMENT_IMPORT !== "true") {
+    return { ok: false, error: "La creación de preimposiciones está bloqueada en Preview/test hasta confirmar con Correo Argentino su efecto operativo. Cotizar sí está habilitado." };
+  }
   if (!await tableExists(db, "shipment_tracking")) return { ok: false, error: "Falta aplicar la migración 0010 para guardar el seguimiento del envío." };
   const [row] = await db.select({ order: orders, shipment: shipments, tracking: shipmentTracking }).from(orders)
     .innerJoin(shipments, eq(shipments.orderId, orders.id)).leftJoin(shipmentTracking, eq(shipmentTracking.shipmentId, shipments.id))
@@ -148,7 +151,7 @@ export async function createCarrierShipment(id: string): Promise<AdminOrderActio
   const { order, shipment, tracking } = row;
   if (order.delivery !== "shipping" || !order.address) return { ok: false, error: "Solo los envíos a domicilio se generan con el transportista." };
   if (order.status !== "approved") return { ok: false, error: "Generá el envío cuando el pedido esté pagado." };
-  if (tracking?.carrierShipmentId) return { ok: true, message: "El envío ya estaba generado." };
+  if (tracking?.carrier === carrier.code) return { ok: true, message: "La preimposición ya se registró. Evitamos volver a crearla; completá el seguimiento cuando Correo Argentino lo informe." };
   if (order.isDemo && carrier.code !== "mock") return { ok: false, error: "Los pedidos de prueba no se dan de alta en el transportista real." };
   if (!await consumeRateLimit(`admin:carrier-shipment:${order.id}`, 1, 60_000)) return { ok: false, error: "Ya se está generando este envío. Esperá un minuto y recargá la página." };
   let created;
@@ -169,8 +172,8 @@ export async function createCarrierShipment(id: string): Promise<AdminOrderActio
     const values = { carrier: carrier.code, carrierShipmentId: created.carrierShipmentId, trackingUrl: safeExternalHttpsUrl(created.trackingUrl) };
     await tx.insert(shipmentTracking).values({ shipmentId: current.id, ...values }).onConflictDoUpdate({ target: shipmentTracking.shipmentId, set: values });
     const trackingCode = created.trackingCode && TRACKING_PATTERN.test(created.trackingCode) ? created.trackingCode : current.trackingCode;
-    await applyShipmentStatus(tx, locked, current, "shipped", { trackingCode }, `Despachamos tu pedido con ${carrier.label}`);
-    return created.trackingCode ? `Envío generado en ${carrier.label}. Seguimiento: ${created.trackingCode}.` : `Envío generado en ${carrier.label} (referencia ${created.carrierShipmentId}). Cargá el código de seguimiento cuando lo tengas.`;
+    if (trackingCode !== current.trackingCode) await tx.update(shipments).set({ trackingCode }).where(eq(shipments.id, current.id));
+    return created.trackingCode ? `Preimposición creada en ${carrier.label}. Seguimiento: ${created.trackingCode}. El envío sigue en preparación hasta que confirmes el despacho.` : `Preimposición enviada a ${carrier.label}. Todavía no está despachado ni hay un código de seguimiento; cargalo cuando Correo Argentino lo informe.`;
   });
 }
 

@@ -1,4 +1,4 @@
-/** `local` = entrega propia de QuilGym dentro del radio del local (migración 0010), costo a convenir. */
+/** `local` = entrega propia de QuilGym dentro del radio editable del local (migraciones 0010 y 0013). */
 export type DeliveryMethod = "pickup" | "shipping" | "local";
 export type PaymentMethod = "mercadopago" | "transfer" | "cash";
 export type PaymentChoice = "mercadopago" | "mercado_credito" | "debit_card" | "credit_card" | "cash";
@@ -33,11 +33,13 @@ export type CheckoutConfig = {
    * Entrega propia ≤ `radiusKm` del local. null/ausente = apagada. `cash` permite efectivo al entregar
    * (LOCAL_DELIVERY_CASH). La cotización además exige la migración 0010: el servidor decide si se ofrece.
    */
-  localDelivery?: { radiusKm: number; cash: boolean } | null;
+  localDelivery?: { radiusKm: number; cash: boolean; minFeeArs?: number } | null;
   /** Coordenadas del local (STORE_LAT/STORE_LNG), con default en `lib/store-location.ts`. */
   store?: { lat: number; lng: number };
   /** Transportista con API configurado (sin secretos). null = tarifa fija de SHIPPING_RATES_JSON. */
   carrier?: { code: "correo_argentino" | "mock"; label: string } | null;
+  /** Un transportista seleccionado pero mal configurado debe fallar cerrado, no usar una tarifa simulada. */
+  carrierRequired?: boolean;
   /** Desde este total se pide DNI/CUIT para facturar (INVOICE_ID_THRESHOLD_ARS). null/ausente = no se pide. */
   taxIdThresholdArs?: number | null;
 };
@@ -46,7 +48,7 @@ export type CheckoutQuote = {
   /** Opción cotizada: `local`, `rate:<id>` (tarifa fija), `carrier:<servicio>` o `pickup`. */
   optionId?: string;
   delivery?: DeliveryMethod;
-  /** Solo la entrega propia: distancia aproximada al local y aviso del costo a convenir. */
+  /** Solo la entrega propia: distancia aproximada al local y aviso de la tarifa. */
   distanceMeters?: number;
   note?: string;
 };

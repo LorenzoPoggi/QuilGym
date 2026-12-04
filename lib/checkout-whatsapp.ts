@@ -61,7 +61,7 @@ export function whatsappOrderMessage(cart: Cart, details?: WhatsAppCheckoutDetai
       `Nombre: ${details.name}`,
       `Email: ${details.email}`,
       `Teléfono: ${details.phone}`,
-      `Entrega: ${details.delivery === "pickup" ? "Retiro en Quilmes" : details.delivery === "local" ? "Entrega en Quilmes (costo a convenir)" : "Envío a domicilio"}`,
+      `Entrega: ${details.delivery === "pickup" ? "Retiro en Quilmes" : details.delivery === "local" ? `Entrega propia en Quilmes (${formatArs(details.shippingArs ?? 0)} incluido)` : "Envío a domicilio"}`,
       ...(details.delivery !== "pickup" ? [`Dirección: ${details.street} ${details.streetNumber}${details.apartment ? `, ${details.apartment}` : ""}, ${details.city}, ${details.province}, CP ${details.postalCode}`] : []),
       ...(details.delivery === "shipping" && details.shippingLabel ? [`Envío: ${details.shippingLabel}${details.shippingArs !== undefined ? ` · ${formatArs(details.shippingArs)}` : ""}`, ...(details.shippingArs !== undefined ? [`Total estimado con envío: ${formatArs(cart.totalArs + details.shippingArs)}`] : [])] : []),
       `Preferencia de pago: ${details.paymentLabel || paymentLabels[details.payment]}`,

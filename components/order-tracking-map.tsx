@@ -11,7 +11,7 @@ export type TrackingMapProps = { store: Point; destination: Point | null; courie
 const glyphs = {
   store: "Q",
   destination: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',
-  courier: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6H2v12h2"/><path d="M14 9h4l4 4v5h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M9 18h6"/></svg>',
+  courier: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6h2l3 4h-5l-4 7.5M8 17.5l3-7h4l3.5 7M9 10.5h4"/><path d="M10 7h2"/></svg>',
 };
 const icon = (kind: keyof typeof glyphs) => L.divIcon({
   className: `tracking-marker tracking-marker--${kind}`,

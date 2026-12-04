@@ -1,10 +1,11 @@
 import type { orders, shipments } from "@/lib/db/schema";
 import Link from "next/link";
-import { ArrowLeft, Check, Clock, ExternalLink, MapPin, PackageCheck, Store, Truck } from "lucide-react";
+import { ArrowLeft, Bike, Check, Clock, ExternalLink, PackageCheck, Store, Truck } from "lucide-react";
 import type { OrderTracking } from "@/lib/tracking";
 import { carrierTrackingPage, formatEtaWindow, TRACKING_TIME_ZONE, trackingSteps } from "@/lib/tracking-core";
 import { orderStatusLabels } from "@/lib/checkout-types";
 import { formatDistance } from "@/lib/delivery-labels";
+import { formatArs } from "@/lib/commerce";
 import { googleMapsSearchUrl } from "@/lib/store-location";
 import { OrderTrackingLive } from "@/components/order-tracking-live";
 import { Logo } from "@/components/logo";
@@ -31,7 +32,7 @@ export function OrderTrackingView({ order, shipment, tracking, token }: { order:
   const address = order.address;
   const addressText = address ? `${address.street} ${address.number}${address.apartment ? `, ${address.apartment}` : ""}, ${address.city} (${address.postalCode})` : null;
   const headline = closed ? orderStatusLabels[order.status] : order.status === "pending" && order.paymentMethod !== "cash" ? "Tu pedido espera el pago" : headlines[shipmentStatus] ?? headlines.pending;
-  const DeliveryIcon = order.delivery === "pickup" ? Store : order.delivery === "local" ? MapPin : Truck;
+  const DeliveryIcon = order.delivery === "pickup" ? Store : order.delivery === "local" ? Bike : Truck;
 
   return <><header className="checkout-header"><div className="container"><Link href="/" className="wordmark" aria-label="QuilGym, inicio"><Logo/></Link></div></header>
     <main className="tracking-page"><div className="container">
@@ -68,7 +69,7 @@ export function OrderTrackingView({ order, shipment, tracking, token }: { order:
             {order.delivery === "pickup" ? <div><dt>Dónde</dt><dd>{order.pickupDetails?.address ?? "Local de QuilGym"}{order.pickupDetails?.hours ? <small>{order.pickupDetails.hours}</small> : null}</dd></div>
               : addressText ? <div><dt>Dirección</dt><dd>{addressText}</dd></div> : null}
             {local && tracking.distanceM != null ? <div><dt>Distancia al local</dt><dd>{formatDistance(tracking.distanceM)} aprox.</dd></div> : null}
-            {local ? <div><dt>Costo de la entrega</dt><dd>A convenir con QuilGym al llevar tu pedido</dd></div> : null}
+            {local ? <div><dt>Costo de la entrega</dt><dd>{formatArs(order.shippingArs)} · incluido en el total</dd></div> : null}
             {trackingNumber ? <div><dt>Número de seguimiento</dt><dd><code>{trackingNumber}</code>{carrierPage ? <a href={carrierPage} target="_blank" rel="noopener noreferrer">Seguir en el sitio del Correo<ExternalLink aria-hidden="true" size={14}/><span className="sr-only"> (se abre en otra pestaña)</span></a> : null}</dd></div> : null}
           </dl>
           {order.delivery === "pickup" ? <a className="tracking-maps-link" href={googleMapsSearchUrl(tracking.store)} target="_blank" rel="noopener noreferrer">Cómo llegar al local<ExternalLink aria-hidden="true" size={14}/><span className="sr-only"> (se abre en otra pestaña)</span></a> : null}

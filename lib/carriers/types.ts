@@ -29,8 +29,8 @@ export type CarrierShipmentRequest = {
 };
 
 export type CarrierShipment = {
-  /** Referencia del envío en el transportista; puede ser nuestro propio código si la API no devuelve otro. */
-  carrierShipmentId: string;
+  /** MiCorreo puede responder solo con createdAt al importar una preimposición, sin ID consultable. */
+  carrierShipmentId: string | null;
   trackingCode: string | null;
   trackingUrl: string | null;
 };

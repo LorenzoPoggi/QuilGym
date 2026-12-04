@@ -56,8 +56,8 @@ export type CarrierEnvConfig =
   | { code: "mock"; label: string };
 
 /**
- * SHIPPING_CARRIER: vacío = sin transportista (tarifa fija). `correo_argentino` exige CORREO_AR_USER,
- * CORREO_AR_PASSWORD, CORREO_AR_CUSTOMER_ID y CORREO_AR_ORIGIN_POSTAL_CODE; si falta alguna, queda apagado.
+ * SHIPPING_CARRIER: vacío = sin transportista (tarifa fija). MiCorreo obtiene customerId con /users/validate,
+ * salvo que se indique CORREO_AR_CUSTOMER_ID explícitamente.
  * `mock` (simulado) solo fuera de producción.
  */
 export function readCarrierConfig(env: Env, issues: string[] = [], warnings: string[] = []): { carrier: CarrierEnvConfig | null } {
@@ -74,7 +74,7 @@ export function readCarrierConfig(env: Env, issues: string[] = [], warnings: str
     issues.push('SHIPPING_CARRIER solo acepta "correo_argentino" (o vacío para usar SHIPPING_RATES_JSON).');
     return { carrier: null };
   }
-  const keys = ["CORREO_AR_USER", "CORREO_AR_PASSWORD", "CORREO_AR_CUSTOMER_ID", "CORREO_AR_ORIGIN_POSTAL_CODE"] as const;
+  const keys = ["CORREO_AR_USER", "CORREO_AR_PASSWORD", "CORREO_AR_ORIGIN_POSTAL_CODE"] as const;
   const missing = keys.filter((key) => !value(env, key));
   const rawEnv = value(env, "CORREO_AR_ENV") ?? "test";
   if (rawEnv !== "test" && rawEnv !== "prod") issues.push('CORREO_AR_ENV solo acepta "test" o "prod".');
@@ -87,9 +87,13 @@ export function readCarrierConfig(env: Env, issues: string[] = [], warnings: str
   if ((rawEnv !== "test" && rawEnv !== "prod") || (origin && !/^(\d{4}|[A-Z]\d{4}[A-Z]{3})$/i.test(origin))) return { carrier: null };
   if (rawEnv === "test") warnings.push("CORREO_AR_ENV=test: las cotizaciones y altas van al ambiente de prueba de Correo Argentino.");
   return { carrier: { code: "correo_argentino", label: "Correo Argentino", correoArgentino: {
-    user: value(env, "CORREO_AR_USER")!, password: value(env, "CORREO_AR_PASSWORD")!, customerId: value(env, "CORREO_AR_CUSTOMER_ID")!,
+    user: value(env, "CORREO_AR_USER")!, password: value(env, "CORREO_AR_PASSWORD")!, customerId: value(env, "CORREO_AR_CUSTOMER_ID"),
     originPostalCode: origin!.toUpperCase(), env: rawEnv,
-    sender: { name: "QuilGym", address: value(env, "PICKUP_ADDRESS") },
+    sender: { name: value(env, "CORREO_AR_SENDER_NAME") ?? "QuilGym", phone: value(env, "CORREO_AR_SENDER_PHONE") ?? "", email: value(env, "CORREO_AR_SENDER_EMAIL") ?? "",
+      street: value(env, "CORREO_AR_SENDER_STREET") ?? "", streetNumber: value(env, "CORREO_AR_SENDER_STREET_NUMBER") ?? "",
+      floor: value(env, "CORREO_AR_SENDER_FLOOR"), apartment: value(env, "CORREO_AR_SENDER_APARTMENT"),
+      city: value(env, "CORREO_AR_SENDER_CITY") ?? "", province: value(env, "CORREO_AR_SENDER_PROVINCE") ?? "",
+      postalCode: value(env, "CORREO_AR_SENDER_POSTAL_CODE") ?? origin!.toUpperCase() },
   } } };
 }
 
@@ -238,6 +242,7 @@ export function parseCheckoutEnv(env: Env): CheckoutEnvReport {
       localDelivery: { radiusKm: readLocalDelivery({ ...env, LOCAL_DELIVERY_ENABLED: "true" })?.radiusKm ?? DEFAULT_LOCAL_DELIVERY_RADIUS_KM, cash: false },
       store: readStoreCoordinates(env),
       carrier: publicCarrier(readCarrierConfig(env).carrier),
+      carrierRequired: Boolean(value(env, "SHIPPING_CARRIER")),
     } };
   }
 
@@ -273,6 +278,7 @@ export function parseCheckoutEnv(env: Env): CheckoutEnvReport {
   const localDelivery = readLocalDelivery(env, issues);
   if (!localDelivery && !value(env, "LOCAL_DELIVERY_ENABLED")) warnings.push(`Entrega propia apagada (LOCAL_DELIVERY_ENABLED=true para ofrecerla hasta ${DEFAULT_LOCAL_DELIVERY_RADIUS_KM} km del local; requiere la migración 0010).`);
   const carrier = readCarrierConfig(env, issues, warnings).carrier;
+  const carrierRequired = Boolean(value(env, "SHIPPING_CARRIER"));
   if (!value(env, "SHIPPING_RATES_JSON")) warnings.push(carrier
     ? "Falta SHIPPING_RATES_JSON: si el transportista no responde, el envío a domicilio no se puede cotizar."
     : "Falta SHIPPING_RATES_JSON: el envío a domicilio no está disponible.");
@@ -288,7 +294,7 @@ export function parseCheckoutEnv(env: Env): CheckoutEnvReport {
 
   return { ...report, config: {
     demo: false, pickup, shippingRates, taxIdThresholdArs: invoicing.identificationThresholdArs,
-    localDelivery, store, carrier: publicCarrier(carrier),
+    localDelivery, store, carrier: publicCarrier(carrier), carrierRequired,
     payments: {
       mercadopago: Boolean(accessToken && publicKey && value(env, "MP_WEBHOOK_SECRET") && notificationUrl
         && accessToken.startsWith("TEST-") === publicKey.startsWith("TEST-")

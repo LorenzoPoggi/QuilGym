@@ -37,7 +37,7 @@ async function queuedOrder(event: string, { isDemo = false, eta = true } = {}) {
     name: "Ana Pérez", email: "ana@example.com", phone: "1144444444", delivery: "local",
     address: { street: "Rivadavia", number: "500", apartment: "", postalCode: "1878", city: "Quilmes", province: "Buenos Aires" },
     subtotalArs: 2000, discountArs: 0, shippingArs: 0, totalArs: 2000, consentAt: new Date() }).returning();
-  const [shipment] = await database.insert(schema.shipments).values({ orderId: order.id, label: "Entrega en Quilmes (costo a convenir)", estimate: "A coordinar", status: event }).returning();
+  const [shipment] = await database.insert(schema.shipments).values({ orderId: order.id, label: "Entrega propia de QuilGym", estimate: "A coordinar", status: event }).returning();
   if (eta) await database.insert(schema.shipmentTracking).values({ shipmentId: shipment.id, carrier: "own", etaFrom: new Date("2026-10-17T15:00:00-03:00"), etaTo: new Date("2026-10-17T20:00:00-03:00") });
   await database.insert(schema.orderEmails).values({ orderId: order.id, event });
   return order;

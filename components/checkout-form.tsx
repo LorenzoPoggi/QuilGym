@@ -256,7 +256,7 @@ export function CheckoutForm({ initialCart, config, whatsappOnly = false, initia
       if (version !== quoteVersion.current) return false;
       if (!result.ok) { setQuote(null); setQuoted({ options: [], notice: result.notice ?? "" }); setError(result.error); return false; }
       setQuoted({ options: result.options, notice: result.notice ?? "" });
-      // Con una sola opción se elige sola; con varias, el cliente decide (la entrega propia tiene costo a convenir).
+      // Con una sola opción se elige sola; dentro del radio solo se ofrece la entrega propia.
       const keep = result.options.find((option) => option.optionId && option.optionId === quote?.optionId);
       const chosen = keep ?? (result.options.length === 1 ? result.options[0] : null);
       if (chosen) { selectOption(chosen); return { chosen, count: result.options.length }; }
@@ -384,7 +384,7 @@ export function CheckoutForm({ initialCart, config, whatsappOnly = false, initia
   const summaryItems = cart.lines.map((line) => <article key={line.variantId}><div className="checkout-line-thumb"><ProductImage product={line} sizes="64px" decorative/><span aria-hidden="true">{line.quantity}</span></div><div><strong>{line.name}</strong><small>{line.quantity} × {formatArs(line.unitPriceArs)}</small></div><b>{line.available ? formatArs(line.lineTotalArs) : "Sin stock"}</b></article>);
   const summaryTotals = <><p><span>Subtotal</span><strong>{formatArs(cart.subtotalArs)}</strong></p>
     {cart.coupon ? <p><span>Cupón {cart.coupon.code}</span><strong>− {formatArs(cart.discountArs)}</strong></p> : null}
-    <p><span>Entrega</span><strong className={quote ? undefined : "is-muted"}>{quote ? quote.delivery === "local" ? "A convenir" : formatArs(quote.shippingArs) : whatsappOnly ? "A coordinar" : "A confirmar"}</strong></p>
+    <p><span>Entrega</span><strong className={quote ? undefined : "is-muted"}>{quote ? formatArs(quote.shippingArs) : whatsappOnly ? "A coordinar" : "A confirmar"}</strong></p>
     <div><span>Total</span><strong>{total}</strong></div></>;
 
   return <>
@@ -439,7 +439,7 @@ export function CheckoutForm({ initialCart, config, whatsappOnly = false, initia
                 {local && typeof option.distanceMeters === "number" ? <small className="delivery-option__distance">A {formatDistance(option.distanceMeters)} del local, aproximadamente</small> : null}
                 {local && option.note ? <small className="delivery-option__note" id={`delivery-note-${option.optionId}`}><Info aria-hidden="true" size={14}/>{option.note}.</small> : null}
               </span>
-              <span className="delivery-option__price">{local ? <>$0<small>Costo a convenir</small></> : formatArs(option.shippingArs)}</span>
+              <span className="delivery-option__price">{formatArs(option.shippingArs)}{local ? <small>Entrega propia</small> : null}</span>
             </label>; })}
           </fieldset> : null}
           {deliveryMode === "shipping" && quoted.notice ? <p className="delivery-notice" role="status"><Info aria-hidden="true" size={16}/>{quoted.notice}</p> : null}

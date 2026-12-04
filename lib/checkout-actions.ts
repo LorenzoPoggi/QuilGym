@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getCart, readCartId } from "./cart";
-import { getCheckoutConfig } from "./checkout-config";
+import { getCheckoutConfig, getDeliveryCheckoutConfig } from "./checkout-config";
 import { checkoutFingerprint, signQuote } from "./checkout-security";
 import { UUID_PATTERN, validateCheckout } from "./checkout-validation";
 import { buildDeliveryOptions, parseQuoteRequest } from "./delivery-quote";
@@ -38,7 +38,7 @@ export async function getCheckoutQuote(rawRequest: unknown): Promise<CheckoutQuo
     if (!await consumeRateLimit(`checkout:quote:${cartId}`, 30, 60_000)) return { ok: false, error: "Hiciste muchas consultas de envío. Esperá un minuto y volvé a intentar." };
     const cart = await getCart(cartId);
     if (!cart.lines.length || cart.hasBlockingIssues || cart.hasPriceChanges) return { ok: false, error: "Revisá el stock y confirmá los precios en el carrito." };
-    const config = getCheckoutConfig();
+    const config = await getDeliveryCheckoutConfig();
     const result = await buildDeliveryOptions(config, request, { totalArs: cart.totalArs, fingerprint: checkoutFingerprint(cart.lines, cart.discountArs, cart.coupon?.code ?? null) }, {
       geocode: (address) => geocodeAddress(address),
       deliveryTablesReady: () => tableExists(db, "order_delivery"),

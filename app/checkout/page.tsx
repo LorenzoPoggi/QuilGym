@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout-form";
 import Link from "next/link";
 import { getCart } from "@/lib/cart";
-import { getCheckoutConfig } from "@/lib/checkout-config";
+import { getDeliveryCheckoutConfig } from "@/lib/checkout-config";
 import { isOnlineCheckoutAvailable } from "@/lib/checkout-whatsapp";
 import { currentUser } from "@/lib/auth";
 import { Logo } from "@/components/logo";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Finalizar compra | QuilGym", robots:
 export default async function CheckoutPage() {
   // Precio, stock y cupón se recalculan en el servidor antes de mostrar el checkout.
   const cart = await getCart();
-  const config = getCheckoutConfig();
+  const config = await getDeliveryCheckoutConfig();
   if (cart.lines.length === 0) {
     // Recién confirmado: el carrito ya está vacío pero el navegador todavía no salió hacia el pago.
     const order = await recentCheckoutOrder();

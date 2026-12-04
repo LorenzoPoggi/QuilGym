@@ -87,7 +87,7 @@ export function localArrivalText(from: Date | null, to: Date | null, now = new D
   return window ? `Tu pedido llega${window.slice("Llega".length)}` : null;
 }
 export type OrderEmailOrder = {
-  id: string; name: string; status: string; paymentMethod: string; paymentChoice: string; delivery: string; totalArs: number;
+  id: string; name: string; status: string; paymentMethod: string; paymentChoice: string; delivery: string; totalArs: number; shippingArs?: number;
   pickupDetails: { address: string; hours: string } | null;
   address: { street: string; number: string; apartment: string; postalCode: string; city: string; province: string } | null;
 };
@@ -116,7 +116,7 @@ export function orderEmailContent(event: OrderEmailEvent, input: {
   const method = order.paymentMethod === "mercadopago" ? paymentLabels[order.paymentChoice] ?? "Mercado Pago" : paymentLabels[order.paymentMethod] ?? order.paymentMethod;
   const where = order.address ? `${order.address.street} ${order.address.number}${order.address.apartment ? ` ${order.address.apartment}` : ""}, ${order.address.city} (${order.address.postalCode})` : null;
   const local = order.delivery === "local";
-  const delivery = order.delivery === "pickup" ? `Retiro en ${pickup}` : local ? `Entrega en Quilmes${where ? ` en ${where}` : ""} (costo a convenir)` : where ? `Envío a ${where}` : "Envío a domicilio";
+  const delivery = order.delivery === "pickup" ? `Retiro en ${pickup}` : local ? `Entrega propia en Quilmes${where ? ` en ${where}` : ""} (${formatArs(order.shippingArs ?? 0)} incluido)` : where ? `Envío a ${where}` : "Envío a domicilio";
   const details: Detail[] = [["Pedido", code], ["Total", formatArs(order.totalArs)], ["Pago", method], ["Entrega", delivery]];
   const view = link ? { label: "Ver mi pedido", url: link } : null;
   const track = input.trackingLink ? { label: "Seguir mi pedido", url: input.trackingLink } : view;
@@ -133,7 +133,7 @@ export function orderEmailContent(event: OrderEmailEvent, input: {
     }),
     approved: () => ({
       subject: `Pago aprobado · pedido ${code}`, preheader: "Ya estamos preparando tu pedido.", heading: "¡Gracias por tu compra!", details, lines: input.lines, action: track,
-      paragraphs: [hello, cashPickup ? "Registramos el pago de tu pedido." : "Tu pago fue aprobado y ya estamos preparando tu pedido.", order.delivery === "pickup" ? "Esperá nuestro aviso de «listo para retirar» antes de acercarte al local." : local ? `Te contactamos para coordinar el día y el horario de la entrega. ${LOCAL_DELIVERY_NOTE}.` : "Te avisamos por email cuando lo despachemos, con el seguimiento si corresponde."],
+      paragraphs: [hello, cashPickup ? "Registramos el pago de tu pedido." : "Tu pago fue aprobado y ya estamos preparando tu pedido.", order.delivery === "pickup" ? "Esperá nuestro aviso de «listo para retirar» antes de acercarte al local." : local ? `La entrega propia tiene un costo de ${formatArs(order.shippingArs ?? 0)}, incluido en el total. ${LOCAL_DELIVERY_NOTE}.` : "Te avisamos por email cuando lo despachemos, con el seguimiento si corresponde."],
     }),
     payment_rejected: () => ({
       subject: `No se pudo completar el pago · pedido ${code}`, preheader: "Tu pedido sigue reservado: podés reintentar.", heading: "Tu pago fue rechazado", details, action: link ? { label: "Reintentar el pago", url: link } : null,
