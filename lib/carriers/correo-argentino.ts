@@ -16,7 +16,7 @@ export const CORREO_AR_BASE_URLS = {
 export type CorreoArgentinoConfig = {
   user: string;
   password: string;
-  customerId?: string;
+  customerId: string;
   originPostalCode: string;
   env: "test" | "prod";
   sender?: { name: string; phone: string; email: string; street: string; streetNumber: string; floor?: string; apartment?: string; city: string; province: string; postalCode: string } | null;
@@ -31,8 +31,7 @@ const text = (value: unknown, max = 160) => typeof value === "string" ? value.tr
 
 /** Caché del JWT por ambiente y usuario: el token se reutiliza entre cotizaciones. */
 const tokens = new Map<string, { token: string; expires: number }>();
-const customers = new Map<string, string>();
-export function clearCorreoArgentinoTokens() { tokens.clear(); customers.clear(); }
+export function clearCorreoArgentinoTokens() { tokens.clear(); }
 
 /** Códigos de provincia de una letra (ISO 3166-2:AR), que usan los transportistas argentinos. */
 const provinceCodes: Record<string, string> = {
@@ -102,18 +101,6 @@ export function createCorreoArgentinoCarrier(config: CorreoArgentinoConfig, opti
     }
   }
 
-  async function customerId() {
-    if (config.customerId) return config.customerId;
-    const key = `${config.env}:${config.user}`;
-    const cached = customers.get(key);
-    if (cached) return cached;
-    const body = record(await authorized("/users/validate", "POST", { email: config.user, password: config.password }));
-    const id = text(body.customerId ?? body.customer_id, 120);
-    if (!id) throw new CarrierError("Correo Argentino no devolvió el identificador de cliente.", "response");
-    customers.set(key, id);
-    return id;
-  }
-
   return {
     code: "correo_argentino",
     label: "Correo Argentino",
@@ -127,7 +114,7 @@ export function createCorreoArgentinoCarrier(config: CorreoArgentinoConfig, opti
         throw new CarrierError("El peso o las medidas del paquete exceden los límites de Correo Argentino. Revisá los datos de envío de los productos.", "config");
       }
       const body = record(await authorized("/rates", "POST", {
-        customerId: await customerId(), postalCodeOrigin: postalDigits(config.originPostalCode), postalCodeDestination: destination,
+        customerId: config.customerId, postalCodeOrigin: postalDigits(config.originPostalCode), postalCodeDestination: destination,
         // Solo domicilio: el envío a sucursal exige elegir la sucursal, que todavía no tiene UI (Fase futura).
         deliveredType: "D",
         dimensions: { weight: Math.ceil(request.parcel.weightGrams), height: Math.ceil(request.parcel.heightCm), width: Math.ceil(request.parcel.widthCm), length: Math.ceil(request.parcel.lengthCm) },
@@ -157,7 +144,7 @@ export function createCorreoArgentinoCarrier(config: CorreoArgentinoConfig, opti
       const [floor, ...rest] = request.address.apartment.split(/\s+/);
       const productType = request.serviceId?.split(":")[1] || "CP";
       const body = record(await authorized("/shipping/import", "POST", {
-        customerId: await customerId(), extOrderId: request.orderId, orderNumber: request.orderCode,
+        customerId: config.customerId, extOrderId: request.orderId, orderNumber: request.orderCode,
         sender: { name: config.sender.name, phone: config.sender.phone, cellPhone: config.sender.phone, email: config.sender.email,
           originAddress: { streetName: config.sender.street.slice(0, 80), streetNumber: config.sender.streetNumber.slice(0, 10), floor: (config.sender.floor ?? "").slice(0, 3), apartment: (config.sender.apartment ?? "").slice(0, 3), city: config.sender.city.slice(0, 60), provinceCode: provinceCode(config.sender.province), postalCode: postalDigits(config.sender.postalCode) } },
         recipient: { name: request.recipient.name.slice(0, 80), phone: request.recipient.phone.slice(0, 30), cellPhone: request.recipient.phone.slice(0, 30), email: request.recipient.email.slice(0, 120) },

@@ -56,8 +56,8 @@ export type CarrierEnvConfig =
   | { code: "mock"; label: string };
 
 /**
- * SHIPPING_CARRIER: vacío = sin transportista (tarifa fija). MiCorreo obtiene customerId con /users/validate,
- * salvo que se indique CORREO_AR_CUSTOMER_ID explícitamente.
+ * SHIPPING_CARRIER: vacío = sin transportista (tarifa fija). MiCorreo requiere el ID de cliente de la cuenta;
+ * las credenciales técnicas de la API no son las credenciales de /users/validate.
  * `mock` (simulado) solo fuera de producción.
  */
 export function readCarrierConfig(env: Env, issues: string[] = [], warnings: string[] = []): { carrier: CarrierEnvConfig | null } {
@@ -74,7 +74,7 @@ export function readCarrierConfig(env: Env, issues: string[] = [], warnings: str
     issues.push('SHIPPING_CARRIER solo acepta "correo_argentino" (o vacío para usar SHIPPING_RATES_JSON).');
     return { carrier: null };
   }
-  const keys = ["CORREO_AR_USER", "CORREO_AR_PASSWORD", "CORREO_AR_ORIGIN_POSTAL_CODE"] as const;
+  const keys = ["CORREO_AR_USER", "CORREO_AR_PASSWORD", "CORREO_AR_CUSTOMER_ID", "CORREO_AR_ORIGIN_POSTAL_CODE"] as const;
   const missing = keys.filter((key) => !value(env, key));
   const rawEnv = value(env, "CORREO_AR_ENV") ?? "test";
   if (rawEnv !== "test" && rawEnv !== "prod") issues.push('CORREO_AR_ENV solo acepta "test" o "prod".');
@@ -87,7 +87,7 @@ export function readCarrierConfig(env: Env, issues: string[] = [], warnings: str
   if ((rawEnv !== "test" && rawEnv !== "prod") || (origin && !/^(\d{4}|[A-Z]\d{4}[A-Z]{3})$/i.test(origin))) return { carrier: null };
   if (rawEnv === "test") warnings.push("CORREO_AR_ENV=test: las cotizaciones y altas van al ambiente de prueba de Correo Argentino.");
   return { carrier: { code: "correo_argentino", label: "Correo Argentino", correoArgentino: {
-    user: value(env, "CORREO_AR_USER")!, password: value(env, "CORREO_AR_PASSWORD")!, customerId: value(env, "CORREO_AR_CUSTOMER_ID"),
+    user: value(env, "CORREO_AR_USER")!, password: value(env, "CORREO_AR_PASSWORD")!, customerId: value(env, "CORREO_AR_CUSTOMER_ID")!,
     originPostalCode: origin!.toUpperCase(), env: rawEnv,
     sender: { name: value(env, "CORREO_AR_SENDER_NAME") ?? "QuilGym", phone: value(env, "CORREO_AR_SENDER_PHONE") ?? "", email: value(env, "CORREO_AR_SENDER_EMAIL") ?? "",
       street: value(env, "CORREO_AR_SENDER_STREET") ?? "", streetNumber: value(env, "CORREO_AR_SENDER_STREET_NUMBER") ?? "",

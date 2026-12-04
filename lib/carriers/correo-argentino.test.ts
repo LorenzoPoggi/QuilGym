@@ -120,6 +120,7 @@ describe("selección del transportista", () => {
   it("sin variables no hay transportista (tarifa fija)", () => expect(getCarrier({})).toBeNull());
   it("con credenciales completas usa Correo Argentino", () => expect(getCarrier(complete)?.code).toBe("correo_argentino"));
   it("si falta una credencial queda apagado", () => expect(getCarrier({ ...complete, CORREO_AR_PASSWORD: "" })).toBeNull());
+  it("exige el ID de cliente de MiCorreo", () => expect(getCarrier({ ...complete, CORREO_AR_CUSTOMER_ID: "" })).toBeNull());
   it("el simulado nunca funciona en producción", () => {
     expect(getCarrier({ SHIPPING_CARRIER: "mock", NODE_ENV: "development" })?.code).toBe("mock");
     expect(getCarrier({ SHIPPING_CARRIER: "mock", NODE_ENV: "production" })).toBeNull();
