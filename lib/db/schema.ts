@@ -164,6 +164,42 @@ export const orderStatus = pgEnum("order_status", ["pending", "approved", "rejec
 /** `local` (migración 0010): entrega propia de QuilGym dentro del radio del local. */
 export const deliveryMethod = pgEnum("delivery_method", ["pickup", "shipping", "local"]);
 export const paymentMethod = pgEnum("payment_method", ["mercadopago", "transfer", "cash"]);
+export const subscriptionStatus = pgEnum("subscription_status", ["pending", "authorized", "paused", "cancelled", "payment_failed"]);
+
+/** Pack mensual del cliente. Nunca se almacenan datos de tarjeta; Mercado Pago conserva el medio de pago. */
+export const monthlySubscriptions = pgTable("monthly_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  providerId: text("provider_id").unique(), status: subscriptionStatus("status").notNull().default("pending"),
+  reason: text("reason").notNull(), payerEmail: text("payer_email").notNull(), frequency: integer("frequency").notNull().default(1),
+  frequencyType: text("frequency_type").notNull().default("months"), discountPercent: integer("discount_percent").notNull().default(10),
+  subtotalArs: integer("subtotal_ars").notNull(), discountArs: integer("discount_ars").notNull(), totalArs: integer("total_ars").notNull(),
+  delivery: deliveryMethod("delivery").notNull(), address: jsonb("address").$type<{ street: string; number: string; apartment: string; postalCode: string; city: string; province: string }>(),
+  nextPaymentAt: timestamp("next_payment_at", { withTimezone: true }), authorizedAt: timestamp("authorized_at", { withTimezone: true }),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [index("monthly_subscriptions_user_idx").on(t.userId, t.createdAt), index("monthly_subscriptions_status_idx").on(t.status),
+  check("monthly_subscriptions_amount_check", sql`${t.frequency} > 0 and ${t.discountPercent} between 0 and 100 and ${t.subtotalArs} >= 0 and ${t.discountArs} >= 0 and ${t.discountArs} <= ${t.subtotalArs} and ${t.totalArs} = ${t.subtotalArs} - ${t.discountArs}`)]);
+
+export const monthlySubscriptionItems = pgTable("monthly_subscription_items", {
+  id: serial("id").primaryKey(), subscriptionId: uuid("subscription_id").notNull().references(() => monthlySubscriptions.id, { onDelete: "cascade" }),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id, { onDelete: "restrict" }),
+  sku: text("sku").notNull(), name: text("name").notNull(), variantLabel: text("variant_label"), slug: text("slug").notNull(),
+  quantity: integer("quantity").notNull(), unitPriceArs: integer("unit_price_ars").notNull(),
+}, (t) => [index("monthly_subscription_items_subscription_idx").on(t.subscriptionId), check("monthly_subscription_items_values_check", sql`${t.quantity} > 0 and ${t.unitPriceArs} >= 0`)]);
+
+/** Eventos recibidos del ciclo recurrente; provider_payment_id evita duplicar un pedido ante webhooks repetidos. */
+export const subscriptionPayments = pgTable("subscription_payments", {
+  id: uuid("id").primaryKey().defaultRandom(), subscriptionId: uuid("subscription_id").notNull().references(() => monthlySubscriptions.id, { onDelete: "restrict" }),
+  providerPaymentId: text("provider_payment_id").notNull().unique(), status: text("status").notNull(), amountArs: integer("amount_ars").notNull(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }), paidAt: timestamp("paid_at", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [index("subscription_payments_subscription_idx").on(t.subscriptionId, t.createdAt)]);
+
+export const subscriptionEmails = pgTable("subscription_emails", {
+  id: uuid("id").primaryKey().defaultRandom(), subscriptionId: uuid("subscription_id").notNull().references(() => monthlySubscriptions.id, { onDelete: "cascade" }),
+  cycleDate: date("cycle_date").notNull(), sentAt: timestamp("sent_at", { withTimezone: true }), attempts: integer("attempts").notNull().default(0),
+  ...timestamps,
+}, (t) => [uniqueIndex("subscription_emails_cycle_idx").on(t.subscriptionId, t.cycleDate)]);
 
 /** Better Auth: sesiones revocables y credenciales con hash, nunca contraseñas en claro. */
 export const users = pgTable("users", {
