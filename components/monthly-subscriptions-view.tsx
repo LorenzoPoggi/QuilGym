@@ -1,0 +1,30 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { useMemo, useState } from "react";
+import { CalendarDays, Package, Repeat2, ShoppingBag, Truck } from "lucide-react";
+import type { ProductSummary } from "@/lib/catalog-types";
+
+type Subscription = { id: string; status: string; totalArs: number; discountArs: number; delivery: string; nextPaymentAt: string | null; items: { name: string; variantLabel: string | null; quantity: number }[] };
+const money = (amount: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount);
+
+export function MonthlySubscriptionsView({ products, initialSubscriptions }: { products: ProductSummary[]; initialSubscriptions: Subscription[] }) {
+  const [search, setSearch] = useState("");
+  const [lines, setLines] = useState<Record<number, number>>({});
+  const [delivery, setDelivery] = useState<"pickup" | "shipping">("pickup");
+  const chosen = useMemo(() => products.filter((product) => lines[product.variantId] > 0), [products, lines]);
+  const subtotal = chosen.reduce((sum, product) => sum + product.priceArs * lines[product.variantId], 0);
+  const discount = Math.floor(subtotal * .1);
+  const visible = products.filter((product) => `${product.name} ${product.brand?.name ?? ""}`.toLocaleLowerCase("es-AR").includes(search.toLocaleLowerCase("es-AR")));
+  function change(id: number, delta: number) { setLines((current) => ({ ...current, [id]: Math.max(0, Math.min(20, (current[id] ?? 0) + delta)) })); }
+  return <div className="monthly-layout">
+    <section className="monthly-main" aria-labelledby="monthly-your-packs"><div className="monthly-section-head"><h2 id="monthly-your-packs">Tus packs</h2><span>{initialSubscriptions.length}</span></div>
+      {initialSubscriptions.length ? <div className="monthly-existing">{initialSubscriptions.map((subscription) => <article className="monthly-card" key={subscription.id}><div className="monthly-card-top"><Repeat2 aria-hidden="true"/><strong>Pack mensual</strong><span className="monthly-status">{subscription.status === "authorized" ? "Activo" : subscription.status === "pending" ? "Pendiente de autorización" : subscription.status === "paused" ? "Pausado" : subscription.status === "cancelled" ? "Cancelado" : "Pago pendiente"}</span></div><p>{subscription.items.map((item) => `${item.quantity} × ${item.name}${item.variantLabel ? ` · ${item.variantLabel}` : ""}`).join(", ")}</p><div className="monthly-card-meta"><span>{subscription.delivery === "pickup" ? "Retiro en Quilmes" : "Envío a domicilio"}</span><span>{subscription.nextPaymentAt ? `Próximo cobro: ${new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" }).format(new Date(subscription.nextPaymentAt))}` : "Fecha de cobro pendiente"}</span><strong>{money(subscription.totalArs)}/mes</strong></div></article>)}</div> : <div className="monthly-empty"><Package aria-hidden="true"/><strong>Todavía no tenés packs mensuales</strong><p>Empezá eligiendo tus productos de siempre. Vas a ver el ahorro antes de confirmar.</p></div>}
+      <div className="monthly-section-head monthly-builder-head"><div><p className="eyebrow">ARMA TU PACK</p><h2>Elegí tus productos</h2></div><span>{chosen.length} elegidos</span></div>
+      <label className="monthly-search">Buscar en el catálogo<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Proteína, creatina, vitaminas…"/></label>
+      <div className="monthly-products">{visible.map((product) => <article key={product.variantId} className="monthly-product"><div className="monthly-product-image">{product.imageUrl ? <Image src={product.imageUrl} alt="" fill sizes="72px"/> : <ShoppingBag aria-hidden="true"/>}</div><div><strong>{product.name}</strong><p>{product.brand?.name ?? product.category.name}</p><Link href={`/productos/${product.slug}`}>Ver producto y variantes</Link></div><div className="monthly-product-buy"><b>{money(product.priceArs)}</b><div className="monthly-quantity"><button type="button" onClick={() => change(product.variantId, -1)} aria-label={`Quitar uno de ${product.name}`} disabled={!lines[product.variantId]}>−</button><output>{lines[product.variantId] ?? 0}</output><button type="button" onClick={() => change(product.variantId, 1)} aria-label={`Agregar uno de ${product.name}`} disabled={(lines[product.variantId] ?? 0) >= 20}>+</button></div></div></article>)}{visible.length === 0 && <p>No encontramos productos con esa búsqueda.</p>}</div>
+    </section>
+    <aside className="monthly-summary" aria-label="Resumen del pack"><h2>Tu pack mensual</h2><p className="monthly-summary-intro">Elegí tus productos de todos los meses y calculá un importe estimado.</p>{chosen.length ? <ul>{chosen.map((product) => <li key={product.variantId}><span>{lines[product.variantId]} × {product.name}</span><b>{money(product.priceArs * lines[product.variantId])}</b></li>)}</ul> : <p className="monthly-summary-empty">Agregá productos para ver tu ahorro.</p>}<div className="monthly-total-line"><span>Productos</span><b>{money(subtotal)}</b></div><div className="monthly-total-line monthly-saving"><span>Ahorro mensual (10%)</span><b>−{money(discount)}</b></div><div className="monthly-delivery"><strong><Truck size={18} aria-hidden="true"/> Entrega</strong><label><input type="radio" checked={delivery === "pickup"} onChange={() => setDelivery("pickup")}/> Retiro en Quilmes · gratis</label><label><input type="radio" checked={delivery === "shipping"} onChange={() => setDelivery("shipping")}/> Envío a domicilio · a cotizar</label></div><div className="monthly-total-line monthly-grand-total"><span>Total estimado de productos</span><b>{money(subtotal - discount)}</b></div><p className="monthly-note"><CalendarDays size={17} aria-hidden="true"/> El envío no está incluido. El importe definitivo y la fecha de cobro se confirmarán antes de autorizar.</p><button type="button" className="monthly-primary" disabled>Alta próximamente</button><p className="monthly-fineprint">Pronto podrás configurar y administrar tus packs desde esta sección.</p></aside>
+  </div>;
+}

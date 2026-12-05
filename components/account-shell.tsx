@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { History, Package, Settings, Star, UserRound } from "lucide-react";
+import { History, Package, Repeat2, Settings, Star, UserRound } from "lucide-react";
 import { Header } from "./header";
 import { Footer } from "./footer";
 import { AccountAvatar } from "./account-avatar";
@@ -7,6 +7,7 @@ import { AccountAvatar } from "./account-avatar";
 const sections = [
   { href: "/cuenta", label: "Ver perfil", icon: UserRound },
   { href: "/cuenta/compras", label: "Compras", icon: Package },
+  { href: "/cuenta/suscripciones", label: "Packs mensuales", icon: Repeat2 },
   { href: "/cuenta/historial", label: "Historial", icon: History },
   { href: "/cuenta/favoritos", label: "Favoritos", icon: Star },
   { href: "/cuenta/configuracion", label: "Configuración", icon: Settings },

@@ -3,20 +3,21 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, Boxes, ExternalLink, LogOut, Menu, ReceiptText, Settings, Store, TicketPercent, X } from "lucide-react";
+import { BarChart3, Boxes, ExternalLink, LogOut, Menu, ReceiptText, Repeat2, Settings, Store, TicketPercent, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { AdminNav } from "./admin-orders-nav";
 
 const tabs = [
   { href: "/admin/productos", label: "Productos", Icon: Boxes },
   { href: "/admin/pedidos", label: "Pedidos", Icon: ReceiptText },
+  { href: "/admin/suscripciones", label: "Packs", Icon: Repeat2 },
   { href: "/admin/cupones", label: "Cupones", Icon: TicketPercent },
   { href: "/admin/metricas", label: "Métricas", Icon: BarChart3 },
   { href: "/", label: "Tienda", Icon: Store },
 ];
 
 /** Estructura del panel: barra lateral en desktop; hasta 950px, barra superior compacta con «Menú»
- *  y navegación inferior fija con los cinco accesos. */
+ *  y navegación inferior fija con los accesos principales. */
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const router = useRouter();
@@ -46,7 +47,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <Link href="/" onClick={() => setOpen(false)}><ExternalLink size={17} aria-hidden="true"/> Ver tienda</Link>
         <Link href="/cuenta/configuracion" onClick={() => setOpen(false)}><Settings size={17} aria-hidden="true"/> Configuración</Link>
         <button type="button" onClick={() => void signOut()} disabled={signingOut}><LogOut size={17} aria-hidden="true"/> {signingOut ? "Saliendo…" : "Salir"}</button>
-        <p>Catálogo, stock, pedidos, cupones y métricas de ventas.</p>
+        <p>Catálogo, pedidos, suscripciones y métricas de ventas.</p>
       </div>
     </aside>
     <main className="admin-main">{children}</main>
